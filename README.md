@@ -1,6 +1,15 @@
 # MoonUSB: Lua bindings for libusb
 
-This fork of MoonUSB is prepared for seamless integration into [OneLuaPro](https://github.com/KritzelKratzel/OneLuaPro) using CMake build infrastructure. It contains a number of fixes and tweaks to make MoonUSB compatible with MSVC compilers. 
+This fork of MoonUSB is prepared for seamless integration into [OneLuaPro](https://github.com/OneLuaPro/OneLuaPro) using CMake build infrastructure. It contains a number of fixes and tweaks to make MoonUSB compatible with MSVC compilers.
+
+The script `fork-tracker.lua` lists the new commits in the [original repository](https://github.com/stetre/moonusb) and all its other forks. It needs a GitHub token in the environment variable `GITHUB_TOKEN`. The token needs no permissions, because the script only reads public data:
+
+```cmd
+set GITHUB_TOKEN=<token>
+lua fork-tracker.lua
+```
+
+The script reports changes since the date `REVIEWED` in its source, the option `--since <YYYY-MM-DD>` takes another one. After a review of the result set `REVIEWED` to the current date.
 
 The remainder of the README is identical to the original authors's version.
 
