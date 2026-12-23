@@ -85,9 +85,10 @@ static int Get_descriptor(lua_State *L)
         }
     ec = libusb_get_descriptor(devhandle, desc_type, desc_index, (unsigned char*)ptr, (int)len);
     if(ec<0)
-        { Free(L, ptr); CheckError(L, ec); }
+        { Free(L, ptr); raisecallbackerror(L); CheckError(L, ec); }
     lua_pushlstring(L, buf, ec); // ec = no. of bytes received
     Free(L, ptr);
+    raisecallbackerror(L);
     return 1;
     }
 
@@ -108,6 +109,7 @@ static int Get_string_descriptor(lua_State *L)
         langid = luaL_checkinteger(L, 3);
         ec = libusb_get_string_descriptor(devhandle, index, langid, data, maxlen);
         }
+    raisecallbackerror(L);
     if(ec<0) CheckError(L, ec);
     lua_pushlstring(L, (char*)data, ec);
     return 1;
@@ -159,6 +161,7 @@ static int Get_bos_descriptor(lua_State *L)
     CheckError(L, ec);
     pushbosdescriptor(L, bos, ud->context);
     libusb_free_bos_descriptor(bos);
+    raisecallbackerror(L);
     return 1;
     }
 

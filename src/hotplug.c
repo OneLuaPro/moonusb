@@ -36,33 +36,41 @@ static int freehotplug(lua_State *L, ud_t *ud)
     return 0;
     }
 
+typedef struct {
+    context_t *context;
+    device_t *device;
+    libusb_hotplug_event event;
+    hotplug_t *hotplug;
+} hotplugargs_t;
+
+static int RunCallback(lua_State *L)
+    {
+    hotplugargs_t *args = (hotplugargs_t*)lua_touserdata(L, 1);
+    ud_t *ud = userdata(args->hotplug);
+    if(!ud) return unexpected(L);
+    pushhotplug(L, args->hotplug); /* keeps ud alive if the callback deletes this hotplug */
+    lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
+    pushcontext(L, args->context);
+    if(!userdata(args->device)) /* new device, create it */
+        newdevice(L, args->context, args->device); /* this also pushes the device on the stack */
+    else
+        pushdevice(L, args->device);
+    pushhotplugevent(L, args->event);
+    lua_call(L, 3, 1);
+    if(lua_toboolean(L, -1)) /* true -> deregister the callback, i.e. delete this hotplug */
+        ud->destructor(L, ud);
+    return 0;
+    }
+
 static int Callback(context_t *context, device_t *device, libusb_hotplug_event event, void *user_data)
     {
-#define L moonusb_L
-#define hotplug ((hotplug_t*)(user_data))
-    int rc;
-    ud_t *ud, *device_ud;
-    int top = lua_gettop(L);
-    ud = userdata(hotplug);
-    if(!ud)
-        { unexpected(L); return 0; }
-    lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
-    pushcontext(L, context);
-    device_ud = userdata(device);
-    if(!device_ud) /* new device, create it */
-        newdevice(L, context, device); /* this also pushes the device on the stack */
-    else
-        pushdevice(L, device);
-    pushhotplugevent(L, event);
-    rc = lua_pcall(L, 3, 1, 0);
-    if(rc!=LUA_OK)
-        { lua_error(L); return 0; }
-    rc = lua_toboolean(L, -1); /* true -> deregister the callback, i.e. delete this hotplug */
-    if(rc) ud->destructor(L, ud);
-    lua_settop(L, top);
+    hotplugargs_t args;
+    args.context = context;
+    args.device = device;
+    args.event = event;
+    args.hotplug = (hotplug_t*)user_data;
+    runcallback(RunCallback, &args, 1);
     return 0; /* returning 1 would cause the callback to be dereferenced */
-#undef hotplug
-#undef L
     }
 
 static int Hotplug_register(lua_State *L)
@@ -94,6 +102,8 @@ static int Hotplug_register(lua_State *L)
 	    dev_class, (libusb_hotplug_callback_fn) Callback, hotplug, &(hotplug->cb_handle));
     if(ec)
         { ud->destructor(L, ud); CheckError(L, ec); return 0; }
+    if(callbackfailed()) /* during the enumeration */
+        { ud->destructor(L, ud); raisecallbackerror(L); }
     return 1;
     }
 

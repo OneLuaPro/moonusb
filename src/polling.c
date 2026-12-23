@@ -50,6 +50,7 @@ static int Handle_events(lua_State *L)
         sectotv(&tv, seconds);
         ec = libusb_handle_events_timeout(context, &tv);
         }
+    raisecallbackerror(L);
     CheckError(L, ec);
     return 0;
     }

@@ -11,8 +11,13 @@ the <<hotplug, hotplug>> API for detecting devices, since callbacks registered v
 executed within calls of the _context_:<<handle_events, handle_events>>( ) method described below.
 
 All callbacks run in the main coroutine of the Lua state, no matter which coroutine loaded MoonUSB
-or calls _handle_events_( ). A callback thus cannot yield, and an error in it is raised in the main
-coroutine.
+or calls _handle_events_( ). A callback thus cannot yield.
+
+An error in a transfer or hotplug callback does not interrupt libusb. It is raised by the function that
+caused the callback to be executed, after libusb has finished its work. Usually this is _handle_events_( ),
+but it may also be a <<synchapi, synchronous>> transfer, a function that reads a descriptor from a device, or
+_hotplug_register_( ) with _enumerate_=_true_. If more than one callback fails before the error is
+raised, only the first error is raised and the others are written to the standard error stream.
 
 Note that MoonUSB does not support multithreading, so the related libusb functions are not exposed.
 

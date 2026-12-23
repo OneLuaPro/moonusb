@@ -15,6 +15,7 @@ _vendor_id_: integer (_nil_ means '_any_'), +
 _product_id_: integer (_nil_ means '_any_'), + 
 _device_class_: integer (_nil_ means '_any_'), + 
 The _func_ callback is executed as *boolean = func(context, device, event)*. By returning _true_ it causes the hotplug to be deregistered. +
+If it raises an <<polling, error>>, the hotplug stays registered, unless the error is raised by _hotplug_register_( ) itself. +
 The callback should free any device it is not interested in, by calling _device:free( )_. +
 Rfr: _libusb_hotplug_register_callback( )_.#
 

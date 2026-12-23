@@ -36,6 +36,49 @@ static void AtExit(void)
         }
     }
 
+static int error_ref = LUA_NOREF; /* registry slot for the error of a callback */
+static int error_pending = 0;
+
+void runcallback(lua_CFunction func, void *args, int raise)
+/* Executes func, with args as lightuserdata argument, for a callback of libusb.
+ * An error must not jump across libusb, because it would leave its locks behind.
+ * If raise=1, the error is kept for raisecallbackerror(), otherwise it is printed.
+ */
+    {
+    lua_State *L = moonusb_L;
+    int top = lua_gettop(L);
+    lua_pushcfunction(L, func);
+    lua_pushlightuserdata(L, args);
+    if(lua_pcall(L, 1, 0, 0) != LUA_OK)
+        {
+        if(raise && !error_pending)
+            {
+            lua_rawseti(L, LUA_REGISTRYINDEX, error_ref);
+            error_pending = 1;
+            }
+        else
+            fprintf(stderr, "moonusb: error in a callback: %s\n", lua_isstring(L, -1) ?
+                lua_tostring(L, -1) : "(error object is not a string)");
+        }
+    lua_settop(L, top);
+    }
+
+int callbackfailed(void)
+/* Returns 1 if there is an error for raisecallbackerror() */
+    {
+    return error_pending;
+    }
+
+void raisecallbackerror(lua_State *L)
+/* To be called after libusb functions that may have executed callbacks */
+    {
+    if(!error_pending) return;
+    error_pending = 0;
+    lua_rawgeti(L, LUA_REGISTRYINDEX, error_ref);
+    lua_pushboolean(L, 0);
+    lua_rawseti(L, LUA_REGISTRYINDEX, error_ref);
+    lua_error(L);
+    }
  
 DLL int luaopen_moonusb(lua_State *L)
 /* Lua calls this function to load the module */
@@ -45,6 +88,9 @@ DLL int luaopen_moonusb(lua_State *L)
     lua_rawgeti(L, LUA_REGISTRYINDEX, LUA_RIDX_MAINTHREAD);
     moonusb_L = lua_tothread(L, -1);
     lua_pop(L, 1);
+    lua_pushboolean(L, 0);
+    error_ref = luaL_ref(L, LUA_REGISTRYINDEX);
+    error_pending = 0;
 
     moonusb_utils_init(L);
     atexit(AtExit);

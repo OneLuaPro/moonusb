@@ -90,28 +90,29 @@ static int Cancel(lua_State *L)
     return 0;
     }
 
-static void Callback(transfer_t *transfer)
+static int RunCallback(lua_State *L)
     {
-#define L moonusb_L
-    int rc, resubmit;
-    int top = lua_gettop(L);
+    transfer_t *transfer = (transfer_t*)lua_touserdata(L, 1);
     ud_t *ud = userdata(transfer);
-    if(!ud) { unexpected(L); return; }
+    if(!ud) return unexpected(L);
     CancelSubmitted(ud);
+    pushtransfer(L, transfer); /* keeps ud alive if the callback deletes this transfer */
     lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
-    pushtransfer(L, transfer);
+    lua_pushvalue(L, -2);
     pushtransferstatus(L, transfer->status);
-    rc = lua_pcall(L, 2, 1, 0);
-    if(rc!=LUA_OK)
-        { lua_error(L); return; }
-    resubmit = lua_toboolean(L, -1);
-    lua_settop(L, top);
-    if(resubmit)
+    if(lua_pcall(L, 2, 1, 0) != LUA_OK)
+        { ud->destructor(L, ud); return lua_error(L); }
+    if(!IsValid(ud)) return 0; /* deleted by the callback */
+    if(lua_toboolean(L, -1))
         Submit(L, transfer, ud, 0);
     else
         ud->destructor(L, ud);
-    return;
-#undef L
+    return 0;
+    }
+
+static void Callback(transfer_t *transfer)
+    {
+    runcallback(RunCallback, transfer, 1);
     }
 
 static int Submit_control_transfer(lua_State *L)

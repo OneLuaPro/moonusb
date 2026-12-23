@@ -75,36 +75,46 @@ static int Set_option(lua_State *L)
 
 static int log_cb_ref = LUA_NOREF; /* reference for global log cb */
 static unsigned long log_cb_thread; /* the thread that runs Lua */
-static void LogCallback(context_t *context, enum libusb_log_level level, const char *str)
+typedef struct {
+    context_t *context;
+    enum libusb_log_level level;
+    const char *str;
+} logargs_t;
+
+static int RunLogCallback(lua_State *L)
     {
-#define L moonusb_L
     ud_t *ud;
-    int top;
-    if(threadid() != log_cb_thread)
-        { /* libusb logs from its own threads, too, but Lua must not run there */
-        if(!context) fputs(str, stderr); /* libusb does this for a context callback */
-        return;
-        }
-    top = lua_gettop(L);
-    if(context) /* context callback */
+    logargs_t *args = (logargs_t*)lua_touserdata(L, 1);
+    if(args->context) /* context callback */
         {
-        ud = userdata(context);
-        if(!ud) return; /* the context is being deleted */
+        ud = userdata(args->context);
+        if(!ud) return 0; /* the context is being deleted */
         lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
-        pushcontext(L, context);
+        pushcontext(L, args->context);
         }
     else /* global callback */
         {
         lua_rawgeti(L, LUA_REGISTRYINDEX, log_cb_ref);
         lua_pushnil(L);
         }
-    pushloglevel(L, level);
-    lua_pushstring(L, str);
-    if(lua_pcall(L, 3, 0, 0) != LUA_OK)
-        { lua_error(L); return; }
-    lua_settop(L, top);
-    return;
-#undef L
+    pushloglevel(L, args->level);
+    lua_pushstring(L, args->str);
+    lua_call(L, 3, 0);
+    return 0;
+    }
+
+static void LogCallback(context_t *context, enum libusb_log_level level, const char *str)
+    {
+    logargs_t args;
+    if(threadid() != log_cb_thread)
+        { /* libusb logs from its own threads, too, but Lua must not run there */
+        if(!context) fputs(str, stderr); /* libusb does this for a context callback */
+        return;
+        }
+    args.context = context;
+    args.level = level;
+    args.str = str;
+    runcallback(RunLogCallback, &args, 0);
     }
 
 static int Set_log_cb(lua_State *L)

@@ -1008,6 +1008,7 @@ The <em>func</em> callback, a function, is executed as <strong>func(context, <a 
 <em>message</em> is a string, and <em>context</em> is <em>nil</em> if the callback is global.<br>
 Messages from internal threads of libusb and those logged while <em>context</em> is being deleted are not
 passed to <em>func</em>, but written to the standard error stream.<br>
+An error in <em>func</em> is not raised, but written to the standard error stream.<br>
 Rfr: <em>libusb_set_log_cb( )</em>.</span></p>
 </li>
 </ul>
@@ -1270,6 +1271,7 @@ Rfr: <em>libusb_set_interface_alt_setting( )</em>.</span></p>
 <em>product_id</em>: integer (<em>nil</em> means '<em>any</em>'),<br>
 <em>device_class</em>: integer (<em>nil</em> means '<em>any</em>'),<br>
 The <em>func</em> callback is executed as <strong>boolean = func(context, device, event)</strong>. By returning <em>true</em> it causes the hotplug to be deregistered.<br>
+If it raises an <a href="#polling">error</a>, the hotplug stays registered, unless the error is raised by <em>hotplug_register</em>( ) itself.<br>
 The callback should free any device it is not interested in, by calling <em>device:free( )</em>.<br>
 Rfr: <em>libusb_hotplug_register_callback( )</em>.</span></p>
 </li>
@@ -1301,7 +1303,8 @@ Each of these methods requires a function <em>func</em> as one of its arguments.
 This is the callback that will be executed,  as <strong>boolean=func(transfer, status)</strong>, when the
 transfer either completes, fails, or is canceled.
 As the callback returns, if its return value is <em>nil</em> or <em>false</em>, then the <em>transfer</em> object is
-automatically deleted, otherwise it is automatically resubmitted.</p>
+automatically deleted, otherwise it is automatically resubmitted.
+If the callback raises an <a href="#polling">error</a>, the <em>transfer</em> object is deleted, too.</p>
 </div>
 <div class="paragraph">
 <p><span class="small">Rfr: <em>libusb_alloc_transfer( )</em>, <em>libusb_fill_xxx_transfer( )</em>, <em>libusb_submit_transfer( )</em>.</span></p>
@@ -1408,8 +1411,14 @@ executed within calls of the <em>context</em>:<a href="#handle_events">handle_ev
 </div>
 <div class="paragraph">
 <p>All callbacks run in the main coroutine of the Lua state, no matter which coroutine loaded MoonUSB
-or calls <em>handle_events</em>( ). A callback thus cannot yield, and an error in it is raised in the main
-coroutine.</p>
+or calls <em>handle_events</em>( ). A callback thus cannot yield.</p>
+</div>
+<div class="paragraph">
+<p>An error in a transfer or hotplug callback does not interrupt libusb. It is raised by the function that
+caused the callback to be executed, after libusb has finished its work. Usually this is <em>handle_events</em>( ),
+but it may also be a <a href="#synchapi">synchronous</a> transfer, a function that reads a descriptor from a device, or
+<em>hotplug_register</em>( ) with <em>enumerate</em>=<em>true</em>. If more than one callback fails before the error is
+raised, only the first error is raised and the others are written to the standard error stream.</p>
 </div>
 <div class="paragraph">
 <p>Note that MoonUSB does not support multithreading, so the related libusb functions are not exposed.</p>
