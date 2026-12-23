@@ -148,10 +148,13 @@ static int Get_device_list(lua_State *L)
     lua_newtable(L);
     for(i=0; i<n; i++)
         {
-        newdevice(L, context, list[i]);
+        if(!userdata(list[i])) /* new device, create it */
+            newdevice(L, context, list[i]);
+        else
+            pushdevice(L, list[i]);
         lua_rawseti(L, -2, i+1);
         }
-    libusb_free_device_list(list, 0); /* don't decrement ref count (see freedevice in device.c) */
+    libusb_free_device_list(list, 1); /* the device objects have their own references (see newdevice) */
     return 1;
     }
 

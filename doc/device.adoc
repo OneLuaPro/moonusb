@@ -21,6 +21,7 @@ _device_++:++*free*( ) +
 [small]#Returns a list of USB devices currently attached to the system. +
 An application should delete any _device_ objects it obtains but it is not interested in, using the
 _device:free()_ method. +
+A device that the application has already obtained is returned as the same _device_ object. +
 Rfr: _libusb_get_device_list( )_, _libusb_unref_device( )_.#
 
 [[open]]
@@ -95,8 +96,11 @@ Rfr:  _libusb_get_device_descriptor( )_, _libusb_get_config_descriptor( )_,  _li
 [[get_descriptor]]
 * _string_ = _devhandle_++:++*get_string_descriptor*(_index_) +
 _length_ = _devhandle_++:++*get_descriptor*(_descriptor_type_, _descriptor_index_, _ptr_, _length_) +
+_data_ = _devhandle_++:++*get_descriptor*(_descriptor_type_, _descriptor_index_, _nil_, _length_) +
 <<bosdescriptor, _bosdecriptor_>> = _devhandle_++:++*get_bos_descriptor*( ) +
 [small]#Retrieve a descriptor. +
+The *get_descriptor* method writes up to _length_ bytes to the memory pointed to by _ptr_ (a lightuserdata)
+and returns the number of bytes received. If _ptr_ is _nil_, it returns the received bytes as a binary string. +
 These methods are blocking since they involve transfers. +
 Rfr: _libusb_get_string_descriptor( )_,  _libusb_get_descriptor( )_,  _libusb_get_bos_descriptor( )_.#
 

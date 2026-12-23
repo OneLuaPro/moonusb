@@ -189,7 +189,7 @@ int udata_scan(lua_State *L, const char *mt,
     while((udata = udata_first(id)))
         {
         id = udata->id + 1;
-        if(mt == udata->mt)
+        if(udata->mt && strcmp(mt, udata->mt) == 0) /* equal literals may have different addresses */
             {
             stop = func(L, (const void*)(udata->mem), mt, info);
             if(stop) return 1;

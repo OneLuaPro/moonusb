@@ -1042,6 +1042,7 @@ Depending on the system, this operation may require access permissions.</p>
 <span class="small">Returns a list of USB devices currently attached to the system.<br>
 An application should delete any <em>device</em> objects it obtains but it is not interested in, using the
 <em>device:free()</em> method.<br>
+A device that the application has already obtained is returned as the same <em>device</em> object.<br>
 Rfr: <em>libusb_get_device_list( )</em>, <em>libusb_unref_device( )</em>.</span></p>
 </li>
 </ul>
@@ -1158,8 +1159,11 @@ Rfr:  <em>libusb_get_device_descriptor( )</em>, <em>libusb_get_config_descriptor
 <li>
 <p><em>string</em> = <em>devhandle</em>:<strong>get_string_descriptor</strong>(<em>index</em>)<br>
 <em>length</em> = <em>devhandle</em>:<strong>get_descriptor</strong>(<em>descriptor_type</em>, <em>descriptor_index</em>, <em>ptr</em>, <em>length</em>)<br>
+<em>data</em> = <em>devhandle</em>:<strong>get_descriptor</strong>(<em>descriptor_type</em>, <em>descriptor_index</em>, <em>nil</em>, <em>length</em>)<br>
 <a href="#bosdescriptor"><em>bosdecriptor</em></a> = <em>devhandle</em>:<strong>get_bos_descriptor</strong>( )<br>
 <span class="small">Retrieve a descriptor.<br>
+The <strong>get_descriptor</strong> method writes up to <em>length</em> bytes to the memory pointed to by <em>ptr</em> (a lightuserdata)
+and returns the number of bytes received. If <em>ptr</em> is <em>nil</em>, it returns the received bytes as a binary string.<br>
 These methods are blocking since they involve transfers.<br>
 Rfr: <em>libusb_get_string_descriptor( )</em>,  <em>libusb_get_descriptor( )</em>,  <em>libusb_get_bos_descriptor( )</em>.</span></p>
 </li>

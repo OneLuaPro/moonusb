@@ -68,6 +68,8 @@ static int ClaimInterface(lua_State *L)
     }
 
 static int Get_descriptor(lua_State *L)
+// length = f(devhandle, type, index, ptr, length)
+// data   = f(devhandle, type, index, nil, length)
     {
     int ec;
     char *ptr=NULL;
@@ -83,11 +85,16 @@ static int Get_descriptor(lua_State *L)
         ptr = Malloc(L, len*sizeof(char));
         buf = ptr;
         }
-    ec = libusb_get_descriptor(devhandle, desc_type, desc_index, (unsigned char*)ptr, (int)len);
+    ec = libusb_get_descriptor(devhandle, desc_type, desc_index, (unsigned char*)buf, (int)len);
     if(ec<0)
         { Free(L, ptr); raisecallbackerror(L); CheckError(L, ec); }
-    lua_pushlstring(L, buf, ec); // ec = no. of bytes received
-    Free(L, ptr);
+    if(ptr)
+        {
+        lua_pushlstring(L, ptr, ec); // ec = no. of bytes received
+        Free(L, ptr);
+        }
+    else
+        lua_pushinteger(L, ec);
     raisecallbackerror(L);
     return 1;
     }

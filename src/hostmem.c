@@ -29,7 +29,7 @@
 #define AlignedAlloc aligned_alloc
 #define AlignedFree  free
 #elif defined(MINGW) || defined(WIN32)
-#define AlignedAlloc _aligned_malloc
+#define AlignedAlloc(alignment, size) _aligned_malloc((size), (alignment)) /* reversed order */
 #define AlignedFree  _aligned_free
 #else
 #error "Cannot determine platform"
@@ -40,7 +40,7 @@ static unsigned char *AllocMem(lua_State *L, devhandle_t *devhandle, size_t alig
     unsigned char *ptr = NULL;
     *dma = 0;
     if(devhandle)
-        { ptr = libusb_dev_mem_alloc(devhandle, size); *dma = 1; }
+        { ptr = libusb_dev_mem_alloc(devhandle, size); *dma = (ptr != NULL); }
     if(!ptr) ptr = (unsigned char*)AlignedAlloc(alignment, size);
     if(!ptr) luaL_error(L, "failed to allocate memory");
     return ptr;
@@ -89,7 +89,7 @@ static int CreateAllocated(lua_State *L, unsigned char *ptr, size_t size, devhan
     hostmem = (hostmem_t*)MallocNoErr(L, sizeof(hostmem_t));
     if(!hostmem)
         {
-        free(ptr);
+        FreeMem(dma ? devhandle : NULL, ptr, size);
         return luaL_error(L, errstring(ERR_MEMORY));
         }
     hostmem->ptr = ptr;
