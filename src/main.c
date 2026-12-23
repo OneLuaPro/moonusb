@@ -40,7 +40,11 @@ static void AtExit(void)
 DLL int luaopen_moonusb(lua_State *L)
 /* Lua calls this function to load the module */
     {
-    moonusb_L = L;
+    /* The callbacks run on the main thread of the Lua state. L may be a coroutine
+     * that is collected while callbacks are still registered. */
+    lua_rawgeti(L, LUA_REGISTRYINDEX, LUA_RIDX_MAINTHREAD);
+    moonusb_L = lua_tothread(L, -1);
+    lua_pop(L, 1);
 
     moonusb_utils_init(L);
     atexit(AtExit);

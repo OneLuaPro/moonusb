@@ -10,6 +10,10 @@ An event loop is required when using the <<asynchapi, asynchronous I/O>> API for
 the <<hotplug, hotplug>> API for detecting devices, since callbacks registered via those APIs are
 executed within calls of the _context_:<<handle_events, handle_events>>( ) method described below.
 
+All callbacks run in the main coroutine of the Lua state, no matter which coroutine loaded MoonUSB
+or calls _handle_events_( ). A callback thus cannot yield, and an error in it is raised in the main
+coroutine.
+
 Note that MoonUSB does not support multithreading, so the related libusb functions are not exposed.
 
 [[handle_events]]

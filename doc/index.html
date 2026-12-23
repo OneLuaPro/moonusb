@@ -1405,6 +1405,11 @@ the <a href="#hotplug">hotplug</a> API for detecting devices, since callbacks re
 executed within calls of the <em>context</em>:<a href="#handle_events">handle_events</a>( ) method described below.</p>
 </div>
 <div class="paragraph">
+<p>All callbacks run in the main coroutine of the Lua state, no matter which coroutine loaded MoonUSB
+or calls <em>handle_events</em>( ). A callback thus cannot yield, and an error in it is raised in the main
+coroutine.</p>
+</div>
+<div class="paragraph">
 <p>Note that MoonUSB does not support multithreading, so the related libusb functions are not exposed.</p>
 </div>
 <div id="handle_events" class="ulist">
