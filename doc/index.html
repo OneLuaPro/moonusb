@@ -1006,6 +1006,8 @@ Rfr: <em>libusb_set_option( )</em>.</span></p>
 global log messages (if <em>context</em> is not given).<br>
 The <em>func</em> callback, a function, is executed as <strong>func(context, <a href="#loglevel">loglevel</a>, message)</strong>, where
 <em>message</em> is a string, and <em>context</em> is <em>nil</em> if the callback is global.<br>
+Messages from internal threads of libusb and those logged while <em>context</em> is being deleted are not
+passed to <em>func</em>, but written to the standard error stream.<br>
 Rfr: <em>libusb_set_log_cb( )</em>.</span></p>
 </li>
 </ul>

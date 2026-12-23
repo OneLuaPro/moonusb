@@ -74,15 +74,22 @@ static int Set_option(lua_State *L)
     }
 
 static int log_cb_ref = LUA_NOREF; /* reference for global log cb */
+static unsigned long log_cb_thread; /* the thread that runs Lua */
 static void LogCallback(context_t *context, enum libusb_log_level level, const char *str)
     {
 #define L moonusb_L
     ud_t *ud;
-    int top = lua_gettop(L);
+    int top;
+    if(threadid() != log_cb_thread)
+        { /* libusb logs from its own threads, too, but Lua must not run there */
+        if(!context) fputs(str, stderr); /* libusb does this for a context callback */
+        return;
+        }
+    top = lua_gettop(L);
     if(context) /* context callback */
         {
         ud = userdata(context);
-        if(!ud) { unexpected(L); return; } 
+        if(!ud) return; /* the context is being deleted */
         lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
         pushcontext(L, context);
         }
@@ -107,6 +114,7 @@ static int Set_log_cb(lua_State *L)
     context_t *context = optcontext(L, 1, &ud);
     if(!lua_isfunction(L, 2))
         { return argerror(L, 2, ERR_FUNCTION); }
+    log_cb_thread = threadid();
     if(context)
         {
         mode = LIBUSB_LOG_CB_CONTEXT;

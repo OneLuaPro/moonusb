@@ -34,6 +34,8 @@ Rfr: _libusb_set_option( )_.#
 global log messages (if _context_ is not given). +
 The _func_ callback, a function, is executed as *func(context, <<loglevel, loglevel>>, message)*, where
 _message_ is a string, and _context_ is _nil_ if the callback is global. +
+Messages from internal threads of libusb and those logged while _context_ is being deleted are not
+passed to _func_, but written to the standard error stream. +
 Rfr: _libusb_set_log_cb( )_.#
 
 

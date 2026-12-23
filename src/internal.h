@@ -73,6 +73,8 @@ int noprintf(const char *fmt, ...);
 double now(void);
 #define sleeep moonusb_sleeep
 void sleeep(double seconds);
+#define threadid moonusb_threadid
+unsigned long threadid(void);
 #define since(t) (now() - (t))
 #define notavailable moonusb_notavailable
 int notavailable(lua_State *L, ...);

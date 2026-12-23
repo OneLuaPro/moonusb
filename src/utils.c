@@ -108,10 +108,12 @@ void Free(lua_State *L, void *ptr)
     }
 
 /*------------------------------------------------------------------------------*
- | Time utilities                                                               |
+ | Time and thread utilities                                                    |
  *------------------------------------------------------------------------------*/
 
 #if defined(LINUX)
+
+#include <pthread.h>
 
 #if 0
 static double tstosec(const struct timespec *ts)
@@ -162,6 +164,11 @@ void sleeep(double seconds)
 #endif
     }
 
+unsigned long threadid(void)
+    {
+    return (unsigned long)pthread_self();
+    }
+
 #define time_init(L) do { (void)L; /* do nothing */ } while(0)
 
 #elif defined(MINGW) || defined(WIN32)
@@ -181,6 +188,11 @@ void sleeep(double seconds)
     DWORD msec = (DWORD)seconds * 1000;
     //if(msec < 0) return;  DWORD seems to be unsigned
     Sleep(msec);
+    }
+
+unsigned long threadid(void)
+    {
+    return GetCurrentThreadId();
     }
 
 static void time_init(lua_State *L)
