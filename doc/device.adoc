@@ -29,6 +29,8 @@ Rfr: _libusb_get_device_list( )_, _libusb_unref_device( )_.#
 _devhandle_++:++*close*( ) +
 [small]#Open/close a device, creating/deleting a _devhandle_ object. +
 A _devhandle_ object is automatically closed when its device is deleted. +
+Closing a _devhandle_ cancels its pending <<asynchapi, asynchronous transfers>>, without executing their callbacks, and waits until
+libusb has completed them. The callbacks of other transfers and hotplugs may be executed meanwhile. See also <<polling, polling>> if closing it in a callback. +
 Rfr: _libusb_open( )_, _libusb_close( )_.#
 
 [[open_device]]
@@ -39,7 +41,8 @@ Rfr: _libusb_open_device_with_vid_pid( )_.#
 
 [[lock_on_close]]
  * *lock_on_close*(_boolean_) +
-[small]#If _true_, lock events when closing a device (defaults to not locking). See issues #1 and #2.#
+[small]#If _true_, lock events when closing a device (defaults to not locking). See issues #1 and #2. +
+This has no effect in callbacks, where the events are already locked.#
 
 === Device properties
 

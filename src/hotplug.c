@@ -46,9 +46,15 @@ typedef struct {
 static int RunCallback(lua_State *L)
     {
     hotplugargs_t *args = (hotplugargs_t*)lua_touserdata(L, 1);
-    ud_t *ud = userdata(args->hotplug);
+    hotplug_t *hotplug = args->hotplug;
+    ud_t *ud = userdata(hotplug);
     if(!ud) return unexpected(L);
-    pushhotplug(L, args->hotplug); /* keeps ud alive if the callback deletes this hotplug */
+    if(hotplug->registering)
+        {
+        if(hotplug->failed || hotplug->finished) return 0;
+        hotplug->failed = 1; /* unless we get to the end */
+        }
+    pushhotplug(L, hotplug); /* keeps ud alive if the callback deletes this hotplug */
     lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
     pushcontext(L, args->context);
     if(!userdata(args->device)) /* new device, create it */
@@ -57,7 +63,13 @@ static int RunCallback(lua_State *L)
         pushdevice(L, args->device);
     pushhotplugevent(L, args->event);
     lua_call(L, 3, 1);
-    if(lua_toboolean(L, -1)) /* true -> deregister the callback, i.e. delete this hotplug */
+    if(!IsValid(ud)) return 0; /* deleted by the callback */
+    if(hotplug->registering) /* cb_handle is not known yet, see Hotplug_register() */
+        {
+        hotplug->failed = 0;
+        hotplug->finished = lua_toboolean(L, -1);
+        }
+    else if(lua_toboolean(L, -1)) /* true -> deregister the callback, i.e. delete this hotplug */
         ud->destructor(L, ud);
     return 0;
     }
@@ -98,12 +110,21 @@ static int Hotplug_register(lua_State *L)
      * repeatedly (once per attached device) before the register function returns, so
      * we must create the userdata before registering the callback.
      */
+    hotplug->registering = 1;
     ec = libusb_hotplug_register_callback(context, events, flags, vendor_id, product_id, 
 	    dev_class, (libusb_hotplug_callback_fn) Callback, hotplug, &(hotplug->cb_handle));
     if(ec)
         { ud->destructor(L, ud); CheckError(L, ec); return 0; }
-    if(callbackfailed()) /* during the enumeration */
-        { ud->destructor(L, ud); raisecallbackerror(L); }
+    hotplug->registering = 0;
+    if(hotplug->failed)
+        {
+        ud->destructor(L, ud);
+        aftercallbacks(L);
+        return luaL_error(L, "error in the hotplug callback"); /* registered by a callback */
+        }
+    if(hotplug->finished)
+        ud->destructor(L, ud);
+    aftercallbacks(L);
     return 1;
     }
 

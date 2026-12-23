@@ -40,7 +40,7 @@ _hostmem_ = *aligned_alloc*(_alignment_, _data_) +
 _hostmem_ = *aligned_alloc*(_alignment_, <<type, _type_>>, {_value~1~_, _..._, _value~N~_}) +
 _hostmem_ = *aligned_alloc*(_alignment_, <<type, _type_>>, _value~1~_, _..._, _value~N~_) +
 [small]#Same as <<hostmem_malloc, malloc>>(&nbsp;), with the additional _alignment_ parameter to control
-memory address alignment (rfr. _aligned_alloc(3)_).#
+memory address alignment, that must be a power of 2 (rfr. _aligned_alloc(3)_).#
 
 [[hostmem_hostmem]]
 * _hostmem_ = *hostmem*(_size_, _ptr_) +

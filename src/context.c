@@ -28,8 +28,11 @@
 static int freecontext(lua_State *L, ud_t *ud)
     {
     context_t *context = (context_t*)ud->handle;
-    freechildren(L, HOTPLUG_MT, ud);
-    freechildren(L, DEVICE_MT, ud);
+    if(incallback()) return deferdestructor(ud);
+    do  { /* callbacks executed meanwhile may create new objects */
+        freechildren(L, HOTPLUG_MT, ud);
+        freechildren(L, DEVICE_MT, ud);
+        } while(haschildren(L, HOTPLUG_MT, ud) || haschildren(L, DEVICE_MT, ud));
     if(!freeuserdata(L, ud, "context")) return 0;
     libusb_exit(context);
     return 0;

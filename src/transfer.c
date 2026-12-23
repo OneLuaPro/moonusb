@@ -25,22 +25,63 @@
 
 #include "internal.h"
 
+static void LIBUSB_CALL Completed(transfer_t *transfer)
+    {
+    *(int*)transfer->user_data = 1;
+    }
+
+static void LIBUSB_CALL Abandoned(transfer_t *transfer)
+    {
+    libusb_free_transfer(transfer);
+    }
+
+static int CancelAndWait(context_t *context, transfer_t *transfer)
+/* A submitted transfer must not be freed, nor its memory, before libusb has completed it.
+ * Returns 1 if the transfer can be freed. Otherwise it frees itself, if it ever completes.
+ */
+    {
+    int i, completed = 0;
+    struct timeval tv;
+    transfer->user_data = &completed;
+    transfer->callback = Completed;
+    (void)libusb_cancel_transfer(transfer);
+    for(i = 0; i < 50 && !completed; i++) /* 5 seconds at most */
+        {
+        tv.tv_sec = 0;
+        tv.tv_usec = 100000;
+        (void)libusb_handle_events_timeout_completed(context, &tv, &completed);
+        }
+    if(completed) return 1;
+    transfer->user_data = NULL;
+    transfer->callback = Abandoned;
+    return 0;
+    }
+
 static int freetransfer(lua_State *L, ud_t *ud)
     {
     transfer_t *transfer = (transfer_t*)ud->handle;
-    int submitted = IsSubmitted(ud);
+    int completed = 1;
 //  freechildren(L, _MT, ud);
+    if(IsValid(ud) && IsSubmitted(ud))
+        {
+        if(incallback()) /* we cannot wait here (see freedevhandle in devhandle.c) */
+            { (void)libusb_cancel_transfer(transfer); return 0; }
+        completed = CancelAndWait(ud->context, transfer);
+        CancelSubmitted(ud); /* not before, other callbacks may try to delete it meanwhile */
+        }
     if(!freeuserdata(L, ud, "transfer")) return 0;
-    if(submitted) 
-        (void)libusb_cancel_transfer(transfer);
-    libusb_free_transfer(transfer);
+    if(completed)
+        libusb_free_transfer(transfer);
     return 0;
     }
 
 static ud_t *newtransfer(lua_State *L, int iso_packets, devhandle_t *devhandle)
     {
     ud_t *ud;
-    transfer_t *transfer = libusb_alloc_transfer(iso_packets);
+    transfer_t *transfer;
+    if(IsClosing(userdata(devhandle)))
+        { luaL_error(L, "the devhandle is being closed"); return NULL; }
+    transfer = libusb_alloc_transfer(iso_packets);
     if(!transfer) { luaL_error(L, "libusb_alloc_transfer() failed"); return NULL; }
     ud = newuserdata(L, transfer, TRANSFER_MT, "transfer");
     ud->parent_ud = userdata(devhandle);
@@ -63,20 +104,11 @@ static int Get_endpoint(lua_State *L)
     return 1;
     }
 
-static int Submit(lua_State *L, transfer_t *transfer, ud_t *ud, int new_transfer)
+static int Submit(lua_State *L, transfer_t *transfer, ud_t *ud)
     {
     int ec = libusb_submit_transfer(transfer);
-    switch(ec)
-        {
-        case LIBUSB_SUCCESS:        break;
-        case LIBUSB_ERROR_NO_DEVICE:
-        case LIBUSB_ERROR_BUSY:     break; /* this will be learned in the callback */
-        default: /* destroy the transfer object */
-            if(new_transfer) lua_pop(L, 1);
-            ud->destructor(L, ud);
-            CheckError(L, ec);
-            return 0;
-        }
+    if(ec)
+        { ud->destructor(L, ud); CheckError(L, ec); }
     MarkSubmitted(ud);
     return 1;
     }
@@ -92,21 +124,36 @@ static int Cancel(lua_State *L)
 
 static int RunCallback(lua_State *L)
     {
+    int ec, resubmit, no_device = 0;
     transfer_t *transfer = (transfer_t*)lua_touserdata(L, 1);
     ud_t *ud = userdata(transfer);
     if(!ud) return unexpected(L);
     CancelSubmitted(ud);
+    if(IsClosing(ud->parent_ud)) /* see freedevhandle in devhandle.c */
+        return ud->destructor(L, ud);
     pushtransfer(L, transfer); /* keeps ud alive if the callback deletes this transfer */
-    lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
-    lua_pushvalue(L, -2);
-    pushtransferstatus(L, transfer->status);
-    if(lua_pcall(L, 2, 1, 0) != LUA_OK)
-        { ud->destructor(L, ud); return lua_error(L); }
-    if(!IsValid(ud)) return 0; /* deleted by the callback */
-    if(lua_toboolean(L, -1))
-        Submit(L, transfer, ud, 0);
-    else
-        ud->destructor(L, ud);
+    while(1)
+        {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, ud->ref1);
+        pushtransfer(L, transfer);
+        pushtransferstatus(L, transfer->status);
+        if(lua_pcall(L, 2, 1, 0) != LUA_OK)
+            { ud->destructor(L, ud); return lua_error(L); }
+        if(!IsValid(ud)) return 0; /* deleted by the callback */
+        resubmit = lua_toboolean(L, -1);
+        lua_pop(L, 1);
+        if(!resubmit || no_device || IsClosing(ud->parent_ud)) break;
+        ec = libusb_submit_transfer(transfer);
+        if(ec == LIBUSB_SUCCESS)
+            { MarkSubmitted(ud); return 0; }
+        if(ec != LIBUSB_ERROR_NO_DEVICE)
+            { ud->destructor(L, ud); CheckError(L, ec); }
+        /* The device is gone and libusb will not execute the callback again, so we do it */
+        transfer->status = LIBUSB_TRANSFER_NO_DEVICE;
+        transfer->actual_length = 0;
+        no_device = 1;
+        }
+    ud->destructor(L, ud);
     return 0;
     }
 
@@ -133,7 +180,7 @@ static int Submit_control_transfer(lua_State *L)
     Reference(L, 5, ud->ref1);
     libusb_fill_control_transfer(transfer, devhandle, ptr,
 				 (libusb_transfer_cb_fn) Callback, NULL, timeout);
-    return Submit(L, transfer, ud, 1);
+    return Submit(L, transfer, ud);
     }
 
 static int Submit_bulk_transfer(lua_State *L)
@@ -151,7 +198,7 @@ static int Submit_bulk_transfer(lua_State *L)
     Reference(L, 6, ud->ref1);
     libusb_fill_bulk_transfer(transfer, devhandle, endpoint, ptr, length,
 			      (libusb_transfer_cb_fn) Callback, NULL, timeout);
-    return Submit(L, transfer, ud, 1);
+    return Submit(L, transfer, ud);
     }
 
 static int Submit_bulk_stream_transfer(lua_State *L)
@@ -170,7 +217,7 @@ static int Submit_bulk_stream_transfer(lua_State *L)
     Reference(L, 7, ud->ref1);
     libusb_fill_bulk_stream_transfer(transfer, devhandle, endpoint, stream_id, ptr, length,
             (libusb_transfer_cb_fn) Callback, NULL, timeout);
-    return Submit(L, transfer, ud, 1);
+    return Submit(L, transfer, ud);
     }
 
 static int Submit_interrupt_transfer(lua_State *L)
@@ -188,7 +235,7 @@ static int Submit_interrupt_transfer(lua_State *L)
     Reference(L, 6, ud->ref1);
     libusb_fill_interrupt_transfer(transfer, devhandle, endpoint, ptr, length,
             (libusb_transfer_cb_fn) Callback, NULL, timeout);
-    return Submit(L, transfer, ud, 1);
+    return Submit(L, transfer, ud);
     }
 
 static int Submit_iso_transfer(lua_State *L)
@@ -210,7 +257,7 @@ static int Submit_iso_transfer(lua_State *L)
     libusb_set_iso_packet_lengths(transfer, iso_packet_length);
     libusb_fill_iso_transfer(transfer, devhandle, endpoint, ptr, length,
            num_iso_packets, (libusb_transfer_cb_fn) Callback, NULL, timeout);
-    return Submit(L, transfer, ud, 1);
+    return Submit(L, transfer, ud);
     }
 
 /*------ Utilities to be used in callbacks-------------------------------------*/

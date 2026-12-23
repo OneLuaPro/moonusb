@@ -29,6 +29,7 @@ static int freedevice(lua_State *L, ud_t *ud)
     {
     device_t *device = (device_t*)ud->handle;
     freechildren(L, DEVHANDLE_MT, ud);
+    if(haschildren(L, DEVHANDLE_MT, ud)) return deferdestructor(ud);
     if(!freeuserdata(L, ud, "device")) return 0;
     /* After having deleted all devhandles, now the ref count should be 1
      * and by decrementing it to 0 libusb should delete it */

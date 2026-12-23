@@ -32,6 +32,7 @@ ud_t *newuserdata(lua_State *L, void *handle, const char *mt, const char *tracen
     ud = (ud_t*)udata_new(L, sizeof(ud_t), (uint64_t)(uintptr_t)handle, mt);
     memset(ud, 0, sizeof(ud_t));
     ud->handle = handle;
+    ud->ref1 = ud->ref2 = ud->ref3 = ud->ref4 = LUA_NOREF;
     MarkValid(ud);
     if(trace_objects)
         printf("create %s %p (%p)\n", tracename, (void*)ud, handle);
@@ -71,6 +72,52 @@ int freechildren(lua_State *L,  const char *mt, ud_t *parent_ud)
 /* calls the self destructor for all 'mt' objects that are children of the given parent_ud */
     {
     return udata_scan(L, mt, parent_ud, freeifchild);
+    }
+
+static int ischild(lua_State *L, const void *mem, const char *mt, const void *parent_ud)
+/* callback for udata_scan */
+    {
+    const ud_t *ud = (const ud_t*)mem;
+    (void)L; (void)mt;
+    return IsValid(ud) && (ud->parent_ud == parent_ud);
+    }
+
+int haschildren(lua_State *L,  const char *mt, ud_t *parent_ud)
+/* returns 1 if there are 'mt' objects that are children of the given parent_ud */
+    {
+    return udata_scan(L, mt, parent_ud, ischild);
+    }
+
+/* Some objects cannot be destroyed within a callback of libusb. Their destructors call
+ * deferdestructor() instead, and are called again as soon as libusb has returned. */
+static int deferred = 0;
+
+int deferdestructor(ud_t *ud)
+    {
+    MarkClosing(ud);
+    deferred = 1;
+    return 0;
+    }
+
+static int freeifclosing(lua_State *L, const void *mem, const char *mt, const void *info)
+/* callback for udata_scan */
+    {
+    ud_t *ud = (ud_t*)mem;
+    (void)mt; (void)info;
+    if(IsValid(ud) && IsClosing(ud))
+        ud->destructor(L, ud);
+    return 0;
+    }
+
+void rundeferred(lua_State *L)
+    {
+    while(deferred) /* the destructors may execute callbacks, too */
+        {
+        deferred = 0;
+        udata_scan(L, CONTEXT_MT, NULL, freeifclosing);
+        udata_scan(L, DEVICE_MT, NULL, freeifclosing);
+        udata_scan(L, DEVHANDLE_MT, NULL, freeifclosing);
+        }
     }
 
 int pushuserdata(lua_State *L, ud_t *ud)

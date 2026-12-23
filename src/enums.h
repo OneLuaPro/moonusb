@@ -95,6 +95,9 @@ void enums_freelist(lua_State *L, int *list);
 #define CLASS_AUDIO_VIDEO               0x10    /* interface */
 #define CLASS_BILLBOARD                 0x11    /* device */
 #define CLASS_TYPE_C_BRIDGE             0x12    /* interface */
+#define CLASS_BULK_DISPLAY              0x13    /* interface */
+#define CLASS_MCTP                      0x14    /* interface */
+#define CLASS_I3C                       0x3c    /* interface */
 #define CLASS_DIAGNOSTIC                0xdc    /* device, interface */
 #define CLASS_WIRELESS                  0xe0    /* interface */
 #define CLASS_MISCELLANEOUS             0xef    /* device, interface */

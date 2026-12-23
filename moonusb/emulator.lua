@@ -82,6 +82,9 @@ local USB_CLASS = doubleface({
    ['audio video'] = 0x10,
    ['billboard'] = 0x11,
    ['type c bridge'] = 0x12,
+   ['bulk display'] = 0x13,
+   ['mctp'] = 0x14,
+   ['i3c'] = 0x3c,
    ['diagnostic'] = 0xdc,
    ['wireless'] = 0xe0,
    ['miscellaneous'] = 0xef,
@@ -96,6 +99,7 @@ local USB_SPEED = doubleface({
    ['high'] = 3,
    ['super'] = 4,
    ['super plus'] = 5,
+   ['super plus x2'] = 6,
 })
 
 -- USBIP protocol --------------------------------------------------------------
@@ -133,7 +137,7 @@ local function send_unlink_response(unlink, status)
 -- status: 0 for success, non-zero for error @@ codes from <errno.h>?
    local t = {}
    t[#t+1] = pack(">I4", USBIP_RET_UNLINK)
-   t[#t+1] = pack(">I4", unlink.victim_seqnum)
+   t[#t+1] = pack(">I4", unlink.seqnum)
    t[#t+1] = pack(">I4", unlink.devid)
    t[#t+1] = pack(">I4", USB_DIR[unlink.direction])
    t[#t+1] = pack(">I4", unlink.ep)

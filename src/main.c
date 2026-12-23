@@ -38,15 +38,17 @@ static void AtExit(void)
 
 static int error_ref = LUA_NOREF; /* registry slot for the error of a callback */
 static int error_pending = 0;
+static int callback_depth = 0;
 
 void runcallback(lua_CFunction func, void *args, int raise)
 /* Executes func, with args as lightuserdata argument, for a callback of libusb.
  * An error must not jump across libusb, because it would leave its locks behind.
- * If raise=1, the error is kept for raisecallbackerror(), otherwise it is printed.
+ * If raise=1, the error is kept for aftercallbacks(), otherwise it is printed.
  */
     {
     lua_State *L = moonusb_L;
     int top = lua_gettop(L);
+    callback_depth++;
     lua_pushcfunction(L, func);
     lua_pushlightuserdata(L, args);
     if(lua_pcall(L, 1, 0, 0) != LUA_OK)
@@ -61,17 +63,20 @@ void runcallback(lua_CFunction func, void *args, int raise)
                 lua_tostring(L, -1) : "(error object is not a string)");
         }
     lua_settop(L, top);
+    callback_depth--;
     }
 
-int callbackfailed(void)
-/* Returns 1 if there is an error for raisecallbackerror() */
+int incallback(void)
+/* Returns 1 if called, directly or not, by a callback of libusb */
     {
-    return error_pending;
+    return callback_depth > 0;
     }
 
-void raisecallbackerror(lua_State *L)
+void aftercallbacks(lua_State *L)
 /* To be called after libusb functions that may have executed callbacks */
     {
+    if(incallback()) return; /* the outer call will do it */
+    rundeferred(L);
     if(!error_pending) return;
     error_pending = 0;
     lua_rawgeti(L, LUA_REGISTRYINDEX, error_ref);

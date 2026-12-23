@@ -12,6 +12,8 @@ a particular enum type.
 [small]#Returns a table listing the literals admitted by _enumtype_ (given as a string, e.g.
 '_blendop_', '_format_', etc).#
 
+A value that has no literal, e.g. a class code of a device that is unknown to MoonUSB, is returned as an integer.
+
 Below is the list of the enum types and the literals they admit.
 
 [[capability]]
@@ -20,7 +22,7 @@ Values: '_hotplug_', '_hid access_', '_detach kernel driver_'.#
 
 [[class]]
 [small]#*class*: USB class codes (see: https://www.usb.org/defined-class-codes). +
-Values: '_per interface_', '_audio_', '_cdc_', '_hid_', '_physical_', '_image_', '_printer_', '_mass storage_', '_hub_', '_cdc data_', '_smart card_', '_content security_', '_video_', '_personal healthcare_', '_audio video_', '_billboard_', '_type c bridge_', '_diagnostic_', '_wireless_', '_miscellaneous_', '_application specific_', '_vendor specific_'.#
+Values: '_per interface_', '_audio_', '_cdc_', '_hid_', '_physical_', '_image_', '_printer_', '_mass storage_', '_hub_', '_cdc data_', '_smart card_', '_content security_', '_video_', '_personal healthcare_', '_audio video_', '_billboard_', '_type c bridge_', '_bulk display_', '_mctp_', '_i3c_', '_diagnostic_', '_wireless_', '_miscellaneous_', '_application specific_', '_vendor specific_'.#
 
 [[direction]]
 [small]#*direction*: _libusb_endpoint_direction_ +
@@ -60,7 +62,7 @@ Values: '_standard_', '_class_', '_vendor_', '_reserved_'.#
 
 [[speed]]
 [small]#*speed*:  _libusb_speed_ +
-Values: '_unknown_', '_low_', '_full_', '_high_', '_super_', '_super plus_'.#
+Values: '_unknown_', '_low_', '_full_', '_high_', '_super_', '_super plus_', '_super plus x2_'.#
 
 [[standardrequest]]
 [small]#*standardrequest*: _libusb_standard_request_ +

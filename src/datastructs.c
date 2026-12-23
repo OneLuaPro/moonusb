@@ -131,7 +131,7 @@ int pushdevicedescriptor(lua_State *L, const struct libusb_device_descriptor *s,
     for(i=0; i<s->bNumConfigurations; i++)
         {
         ec = libusb_get_config_descriptor(device, i, &conf);
-        CheckError(L, ec);
+        if(ec) continue; /* not available, e.g. on Windows if the device does not respond */
         pushconfigdescriptor(L, conf, context);
         lua_rawseti(L, -2, i+1);
         libusb_free_config_descriptor(conf);

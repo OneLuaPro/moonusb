@@ -31,11 +31,13 @@ static int freedevhandle(lua_State *L, ud_t *ud)
     {
     devhandle_t *devhandle = (devhandle_t*)ud->handle;
     context_t *context = ud->context;
+    MarkClosing(ud); /* no new transfers from now on */
+    freechildren(L, TRANSFER_MT, ud); /* before the memory they may still use */
+    if(haschildren(L, TRANSFER_MT, ud)) return deferdestructor(ud);
     freechildren(L, HOSTMEM_MT, ud);
-    freechildren(L, TRANSFER_MT, ud);
     freechildren(L, INTERFACE_MT, ud);
     if(!freeuserdata(L, ud, "devhandle")) return 0;
-    if(lock_on_close)
+    if(lock_on_close && !incallback()) /* in a callback, the events are already locked */
         {
         libusb_lock_events(context);
         libusb_close(devhandle);
@@ -87,7 +89,7 @@ static int Get_descriptor(lua_State *L)
         }
     ec = libusb_get_descriptor(devhandle, desc_type, desc_index, (unsigned char*)buf, (int)len);
     if(ec<0)
-        { Free(L, ptr); raisecallbackerror(L); CheckError(L, ec); }
+        { Free(L, ptr); aftercallbacks(L); CheckError(L, ec); }
     if(ptr)
         {
         lua_pushlstring(L, ptr, ec); // ec = no. of bytes received
@@ -95,7 +97,7 @@ static int Get_descriptor(lua_State *L)
         }
     else
         lua_pushinteger(L, ec);
-    raisecallbackerror(L);
+    aftercallbacks(L);
     return 1;
     }
 
@@ -116,7 +118,7 @@ static int Get_string_descriptor(lua_State *L)
         langid = luaL_checkinteger(L, 3);
         ec = libusb_get_string_descriptor(devhandle, index, langid, data, maxlen);
         }
-    raisecallbackerror(L);
+    aftercallbacks(L);
     if(ec<0) CheckError(L, ec);
     lua_pushlstring(L, (char*)data, ec);
     return 1;
@@ -168,7 +170,7 @@ static int Get_bos_descriptor(lua_State *L)
     CheckError(L, ec);
     pushbosdescriptor(L, bos, ud->context);
     libusb_free_bos_descriptor(bos);
-    raisecallbackerror(L);
+    aftercallbacks(L);
     return 1;
     }
 

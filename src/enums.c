@@ -196,8 +196,10 @@ int enums_check(lua_State *L, int domain, int arg)
 int enums_push(lua_State *L, int domain, int code)
     {
     rec_t *rec = code_search(domain, code);
-    if(!rec) return unexpected(L);
-    lua_pushstring(L, rec->str);
+    if(rec)
+        lua_pushstring(L, rec->str);
+    else /* from a device or from a newer libusb */
+        lua_pushinteger(L, code);
     return 1;
     }
 
@@ -334,6 +336,9 @@ void moonusb_open_enums(lua_State *L)
     ADD(CLASS_AUDIO_VIDEO, "audio video");
     ADD(CLASS_BILLBOARD, "billboard");
     ADD(CLASS_TYPE_C_BRIDGE, "type c bridge");
+    ADD(CLASS_BULK_DISPLAY, "bulk display");
+    ADD(CLASS_MCTP, "mctp");
+    ADD(CLASS_I3C, "i3c");
     ADD(CLASS_DIAGNOSTIC, "diagnostic");
     ADD(CLASS_WIRELESS, "wireless");
     ADD(CLASS_MISCELLANEOUS, "miscellaneous");
@@ -347,6 +352,7 @@ void moonusb_open_enums(lua_State *L)
     ADD(LIBUSB_SPEED_HIGH, "high");
     ADD(LIBUSB_SPEED_SUPER, "super");
     ADD(LIBUSB_SPEED_SUPER_PLUS, "super plus");
+    ADD(6, "super plus x2"); /* LIBUSB_SPEED_SUPER_PLUS_X2, missing in older versions */
 
     domain = DOMAIN_OPTION; /* libusb_option */
     ADD(LIBUSB_OPTION_LOG_LEVEL, "log level");

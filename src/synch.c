@@ -40,7 +40,7 @@ static int Control_transfer(lua_State *L)
         return argerror(L, 3, ERR_VALUE);
     ec = libusb_control_transfer(devhandle, s->bmRequestType, s->bRequest, s->wValue, s->wIndex,
             data, s->wLength, timeout);
-    raisecallbackerror(L);
+    aftercallbacks(L);
     if(ec>=0)
         {
         lua_pushinteger(L, ec); // actual length of data starting from ptr+8
@@ -61,7 +61,7 @@ static int Func(lua_State *L)                                           \
     int length = luaL_checkinteger(L, 4);                               \
     unsigned int timeout = luaL_checkinteger(L, 5);                     \
     ec = func(devhandle, endpoint, ptr, length, &transferred, timeout); \
-    raisecallbackerror(L);                                              \
+    aftercallbacks(L);                                                  \
     CheckError(L, ec);                                                  \
     lua_pushinteger(L, transferred);                                    \
     return 1;                                                           \

@@ -40,6 +40,8 @@
 
 typedef struct {
     libusb_hotplug_callback_handle cb_handle; /* this is unique per context */
+    int registering; /* libusb has not returned cb_handle yet */
+    int failed, finished; /* outcome of the callbacks executed while registering */
 } moonusb_hotplug_t;
 
 typedef struct {
@@ -105,6 +107,9 @@ struct moonusb_ud_s {
 #define MarkSubmitted(ud)       MarkSet((ud)->marks, 5) 
 #define CancelSubmitted(ud)     MarkReset((ud)->marks, 5)
 
+#define IsClosing(ud)           MarkGet((ud)->marks, 6)
+#define MarkClosing(ud)         MarkSet((ud)->marks, 6)
+
 #if 0
 /* .c */
 #define  moonusb_
@@ -122,6 +127,12 @@ int pushuserdata(lua_State *L, ud_t *ud);
 
 #define freechildren moonusb_freechildren
 int freechildren(lua_State *L,  const char *mt, ud_t *parent_ud);
+#define haschildren moonusb_haschildren
+int haschildren(lua_State *L,  const char *mt, ud_t *parent_ud);
+#define deferdestructor moonusb_deferdestructor
+int deferdestructor(ud_t *ud);
+#define rundeferred moonusb_rundeferred
+void rundeferred(lua_State *L);
 
 #define userdata_unref(L, handle) udata_unref((L),(handle))
 
@@ -219,7 +230,9 @@ static int Destroy(lua_State *L)            \
     ud_t *ud;                               \
     (void)test##xxx(L, 1, &ud);             \
     if(!ud) return 0; /* already deleted */ \
-    return ud->destructor(L, ud);           \
+    ud->destructor(L, ud);                  \
+    aftercallbacks(L);                      \
+    return 0;                               \
     }
 
 #define PARENT_FUNC(xxx)                    \

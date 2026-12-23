@@ -178,10 +178,10 @@ extern int trace_objects;
 extern lua_State *moonusb_L;
 #define runcallback moonusb_runcallback
 void runcallback(lua_CFunction func, void *args, int raise);
-#define callbackfailed moonusb_callbackfailed
-int callbackfailed(void);
-#define raisecallbackerror moonusb_raisecallbackerror
-void raisecallbackerror(lua_State *L);
+#define incallback moonusb_incallback
+int incallback(void);
+#define aftercallbacks moonusb_aftercallbacks
+void aftercallbacks(lua_State *L);
 DLL int luaopen_moonusb(lua_State *L);
 void moonusb_open_enums(lua_State *L);
 //void moonusb_open_flags(lua_State *L);

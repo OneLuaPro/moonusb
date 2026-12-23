@@ -19,6 +19,11 @@ but it may also be a <<synchapi, synchronous>> transfer, a function that reads a
 _hotplug_register_( ) with _enumerate_=_true_. If more than one callback fails before the error is
 raised, only the first error is raised and the others are written to the standard error stream.
 
+A callback may delete any object. However, a <<context, context>> cannot be deleted while libusb is
+executing a callback, and a <<devhandle, devhandle>> (or its device) cannot be deleted before all its
+pending transfers have been cancelled. In these cases the object is deleted right after libusb has finished
+its work, i.e. before _handle_events_( ), or whatever function caused the callback to be executed, returns.
+
 Note that MoonUSB does not support multithreading, so the related libusb functions are not exposed.
 
 [[handle_events]]

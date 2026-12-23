@@ -11,10 +11,10 @@ Also available are the _usb._VERSION_ and _usb._LIBUSB_VERSION_ variables, that 
 the string versions for MoonUSB and libusb, respectively. +
 Rfr: _libusb_get_version( )_.#
 
-[[set_locale]]
-* *set_locale*(_locale_) +
+[[setlocale]]
+* *setlocale*(_locale_) +
 [small]#_locale_: string. +
-Rfr: _libusb_set_locale( )_.#
+Rfr: _libusb_setlocale( )_.#
 
 [[has_capability]]
 * *has_capability*(<<capability, _capability_>>) +

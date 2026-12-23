@@ -152,6 +152,8 @@ static int Create(lua_State *L, int arg, size_t alignment, devhandle_t *devhandl
 static int CreateAlignedAlloc(lua_State *L)
     {
     size_t alignment = luaL_checkinteger(L, 1);
+    if(alignment == 0 || (alignment & (alignment - 1)) != 0) /* must be a power of 2 */
+        return argerror(L, 1, ERR_VALUE);
     return Create(L, 2, alignment, NULL);
     }
 

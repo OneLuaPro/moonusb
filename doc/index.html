@@ -1054,6 +1054,8 @@ Rfr: <em>libusb_get_device_list( )</em>, <em>libusb_unref_device( )</em>.</span>
 <em>devhandle</em>:<strong>close</strong>( )<br>
 <span class="small">Open/close a device, creating/deleting a <em>devhandle</em> object.<br>
 A <em>devhandle</em> object is automatically closed when its device is deleted.<br>
+Closing a <em>devhandle</em> cancels its pending <a href="#asynchapi">asynchronous transfers</a>, without executing their callbacks, and waits until
+libusb has completed them. The callbacks of other transfers and hotplugs may be executed meanwhile. See also <a href="#polling">polling</a> if closing it in a callback.<br>
 Rfr: <em>libusb_open( )</em>, <em>libusb_close( )</em>.</span></p>
 </li>
 </ul>
@@ -1072,7 +1074,8 @@ Rfr: <em>libusb_open_device_with_vid_pid( )</em>.</span></p>
 <ul>
 <li>
 <p><strong>lock_on_close</strong>(<em>boolean</em>)<br>
-<span class="small">If <em>true</em>, lock events when closing a device (defaults to not locking). See issues #1 and #2.</span></p>
+<span class="small">If <em>true</em>, lock events when closing a device (defaults to not locking). See issues #1 and #2.<br>
+This has no effect in callbacks, where the events are already locked.</span></p>
 </li>
 </ul>
 </div>
@@ -1274,7 +1277,7 @@ Rfr: <em>libusb_set_interface_alt_setting( )</em>.</span></p>
 <em>vendor_id</em>: integer (<em>nil</em> means '<em>any</em>'),<br>
 <em>product_id</em>: integer (<em>nil</em> means '<em>any</em>'),<br>
 <em>device_class</em>: integer (<em>nil</em> means '<em>any</em>'),<br>
-The <em>func</em> callback is executed as <strong>boolean = func(context, device, event)</strong>. By returning <em>true</em> it causes the hotplug to be deregistered.<br>
+The <em>func</em> callback is executed as <strong>boolean = func(context, device, event)</strong>. By returning <em>true</em> it causes the hotplug to be deregistered (it is then not executed for the remaining devices of the enumeration).<br>
 If it raises an <a href="#polling">error</a>, the hotplug stays registered, unless the error is raised by <em>hotplug_register</em>( ) itself.<br>
 The callback should free any device it is not interested in, by calling <em>device:free( )</em>.<br>
 Rfr: <em>libusb_hotplug_register_callback( )</em>.</span></p>
@@ -1309,6 +1312,14 @@ transfer either completes, fails, or is canceled.
 As the callback returns, if its return value is <em>nil</em> or <em>false</em>, then the <em>transfer</em> object is
 automatically deleted, otherwise it is automatically resubmitted.
 If the callback raises an <a href="#polling">error</a>, the <em>transfer</em> object is deleted, too.</p>
+</div>
+<div class="paragraph">
+<p>If the transfer cannot be submitted, the submit method raises an error. If it cannot be resubmitted because
+the device has been disconnected, the callback is executed once more with <em>status</em>='<em>no device</em>', and its
+return value is ignored.</p>
+</div>
+<div class="paragraph">
+<p>The memory passed to a submit method must not be deleted while the transfer is pending.</p>
 </div>
 <div class="paragraph">
 <p><span class="small">Rfr: <em>libusb_alloc_transfer( )</em>, <em>libusb_fill_xxx_transfer( )</em>, <em>libusb_submit_transfer( )</em>.</span></p>
@@ -1425,6 +1436,12 @@ but it may also be a <a href="#synchapi">synchronous</a> transfer, a function th
 raised, only the first error is raised and the others are written to the standard error stream.</p>
 </div>
 <div class="paragraph">
+<p>A callback may delete any object. However, a <a href="#context">context</a> cannot be deleted while libusb is
+executing a callback, and a <a href="#devhandle">devhandle</a> (or its device) cannot be deleted before all its
+pending transfers have been cancelled. In these cases the object is deleted right after libusb has finished
+its work, i.e. before <em>handle_events</em>( ), or whatever function caused the callback to be executed, returns.</p>
+</div>
+<div class="paragraph">
 <p>Note that MoonUSB does not support multithreading, so the related libusb functions are not exposed.</p>
 </div>
 <div id="handle_events" class="ulist">
@@ -1536,7 +1553,7 @@ If the attempt fails, normal heap memory is allocated instead. In both cases the
 <em>hostmem</em> = <strong>aligned_alloc</strong>(<em>alignment</em>, <a href="#type"><em>type</em></a>, {<em>value<sub>1</sub></em>, <em>&#8230;&#8203;</em>, <em>value<sub>N</sub></em>})<br>
 <em>hostmem</em> = <strong>aligned_alloc</strong>(<em>alignment</em>, <a href="#type"><em>type</em></a>, <em>value<sub>1</sub></em>, <em>&#8230;&#8203;</em>, <em>value<sub>N</sub></em>)<br>
 <span class="small">Same as <a href="#hostmem_malloc">malloc</a>(&nbsp;), with the additional <em>alignment</em> parameter to control
-memory address alignment (rfr. <em>aligned_alloc(3)</em>).</span></p>
+memory address alignment, that must be a power of 2 (rfr. <em>aligned_alloc(3)</em>).</span></p>
 </li>
 </ul>
 </div>
@@ -1721,12 +1738,12 @@ Rfr: <em>libusb_get_version( )</em>.</span></p>
 </li>
 </ul>
 </div>
-<div id="set_locale" class="ulist">
+<div id="setlocale" class="ulist">
 <ul>
 <li>
-<p><strong>set_locale</strong>(<em>locale</em>)<br>
+<p><strong>setlocale</strong>(<em>locale</em>)<br>
 <span class="small"><em>locale</em>: string.<br>
-Rfr: <em>libusb_set_locale( )</em>.</span></p>
+Rfr: <em>libusb_setlocale( )</em>.</span></p>
 </li>
 </ul>
 </div>
@@ -1790,7 +1807,7 @@ previously obtained with the <a href="#now">now</a>(&nbsp;) function.</span></p>
 <em>product_index</em>: integer (<em>iProduct</em>),<br>
 <em>serial_number_index</em>: integer (<em>iSerialNumber</em>),<br>
 <em>num_configurations</em>: integer (<em>bNumConfigurations</em>),<br>
-<em>configuration</em>: {<a href="#configdescriptor">configdescriptor</a>},<br>
+<em>configuration</em>: {<a href="#configdescriptor">configdescriptor</a>} (without those that are not available, so it may have less than <em>num_configurations</em> elements),<br>
 } (rfr: <a href="http://libusb.sourceforge.net/api-1.0/structlibusb__device__descriptor.html">libusb_device_descriptor</a>)</span></p>
 </li>
 <li>
@@ -1906,6 +1923,9 @@ a particular enum type.</p>
 </ul>
 </div>
 <div class="paragraph">
+<p>A value that has no literal, e.g. a class code of a device that is unknown to MoonUSB, is returned as an integer.</p>
+</div>
+<div class="paragraph">
 <p>Below is the list of the enum types and the literals they admit.</p>
 </div>
 <div id="capability" class="paragraph">
@@ -1914,7 +1934,7 @@ Values: '<em>hotplug</em>', '<em>hid access</em>', '<em>detach kernel driver</em
 </div>
 <div id="class" class="paragraph">
 <p><span class="small"><strong>class</strong>: USB class codes (see: <a href="https://www.usb.org/defined-class-codes" class="bare">https://www.usb.org/defined-class-codes</a>).<br>
-Values: '<em>per interface</em>', '<em>audio</em>', '<em>cdc</em>', '<em>hid</em>', '<em>physical</em>', '<em>image</em>', '<em>printer</em>', '<em>mass storage</em>', '<em>hub</em>', '<em>cdc data</em>', '<em>smart card</em>', '<em>content security</em>', '<em>video</em>', '<em>personal healthcare</em>', '<em>audio video</em>', '<em>billboard</em>', '<em>type c bridge</em>', '<em>diagnostic</em>', '<em>wireless</em>', '<em>miscellaneous</em>', '<em>application specific</em>', '<em>vendor specific</em>'.</span></p>
+Values: '<em>per interface</em>', '<em>audio</em>', '<em>cdc</em>', '<em>hid</em>', '<em>physical</em>', '<em>image</em>', '<em>printer</em>', '<em>mass storage</em>', '<em>hub</em>', '<em>cdc data</em>', '<em>smart card</em>', '<em>content security</em>', '<em>video</em>', '<em>personal healthcare</em>', '<em>audio video</em>', '<em>billboard</em>', '<em>type c bridge</em>', '<em>bulk display</em>', '<em>mctp</em>', '<em>i3c</em>', '<em>diagnostic</em>', '<em>wireless</em>', '<em>miscellaneous</em>', '<em>application specific</em>', '<em>vendor specific</em>'.</span></p>
 </div>
 <div id="direction" class="paragraph">
 <p><span class="small"><strong>direction</strong>: <em>libusb_endpoint_direction</em><br>
@@ -1954,7 +1974,7 @@ Values: '<em>standard</em>', '<em>class</em>', '<em>vendor</em>', '<em>reserved<
 </div>
 <div id="speed" class="paragraph">
 <p><span class="small"><strong>speed</strong>:  <em>libusb_speed</em><br>
-Values: '<em>unknown</em>', '<em>low</em>', '<em>full</em>', '<em>high</em>', '<em>super</em>', '<em>super plus</em>'.</span></p>
+Values: '<em>unknown</em>', '<em>low</em>', '<em>full</em>', '<em>high</em>', '<em>super</em>', '<em>super plus</em>', '<em>super plus x2</em>'.</span></p>
 </div>
 <div id="standardrequest" class="paragraph">
 <p><span class="small"><strong>standardrequest</strong>: <em>libusb_standard_request</em><br>
